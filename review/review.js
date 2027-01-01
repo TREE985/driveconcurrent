@@ -1,0 +1,73 @@
+const $=id=>document.getElementById(id),v=$('video'),key='driveconcurrent-790-v1',types={general:'通用感知',driving:'驾驶专项',history:'历史条件',alert:'风险提醒'};
+let all=[],list=[],r,records={},draft={},start=0;
+function warn(t){$('warn').textContent=t}
+try{records=JSON.parse(localStorage.getItem(key)||'{}');$('name').value=localStorage.getItem(key+'-name')||''}catch{}
+function update(){
+ $('progress').textContent=all.filter(x=>records[x.id]?.status && records[x.id].status!=='待审核').length+' / '+all.length;
+}
+function save(){
+ if(!r)return;
+ draft.status=$('status').value;draft.notes=$('note').value;draft.updated=new Date().toISOString();
+ records[r.id]=draft;
+ try{localStorage.setItem(key,JSON.stringify(records));$('saved').textContent='已保存在本机'}catch{$('saved').textContent='无法保存到本机，请立即导出'}
+ update()
+}
+function seek(t){
+ v.pause();start=Math.max(0,Math.min(t,r.frames/2-.48));if(v.readyState)v.currentTime=start
+}
+function move(n){seek((Math.floor(v.currentTime*2+.0001)+n)/2+.01)}
+function content(){
+ const box=$('questions');box.replaceChildren();
+ function el(tag,t,cl=''){const a=document.createElement(tag);a.textContent=t;a.className=cl;box.append(a);return a}
+ el('div',types[r.kind]+'   /   '+r.id,'tag');
+ el('p',r.first||r.system||'请分别判断两条指令是否需要提醒，并在下方记录依据与时间。');
+ const parts=r.prompts||[r.one,r.second];
+ parts.forEach((q,i)=>{
+  const k='Q'+(i+1),t=i?r.t:r.q;
+  if(i)el('hr','').style.cssText='border:0;border-top:1px solid #333;margin:20px 0';
+  if(t!=null)el('button',k+'  ·  '+Number(t).toFixed(2)+' s','jump').onclick=()=>seek(t);
+  else el('p','指令 '+(i+1));
+  el('h2',q);
+  (r.prompts?['提醒','静默','不确定']:i?r.options:r.labels).forEach((a,j)=>{
+   const code=r.prompts?a:String.fromCharCode(65+j),btn=el('button',r.prompts?a:code+'   '+a);
+   btn.setAttribute('aria-pressed',draft.answers[k]===code);
+   btn.onclick=()=>{if(draft.answers[k]===code)delete draft.answers[k];else draft.answers[k]=code;save();content()}
+  })
+ })
+}
+function show(x){
+ if(!x)return;
+ r=x;start=0;warn('');$('pick').value=r.id;
+ history.replaceState(null,'','#'+r.id);
+ draft=records[r.id]||{answers:{},notes:'',status:'待审核'};
+ $('status').value=draft.status;$('note').value=draft.notes;$('saved').textContent='';
+ $('prev').disabled=list.indexOf(r)===0;$('next').disabled=list.indexOf(r)===list.length-1;
+ $('info').textContent=r.frames+' 帧 · 2 FPS · '+(r.frames/2)+' 秒'+(r.q!=null?' · 点击 Q1 / Q2 回看提问时刻':'');
+ v.pause();v.src=(r.kind==='general'?'/driveconcurrent-media/':'clips/')+r.id+'.mp4';v.load();content();update()
+}
+function filter(id){
+ const term=$('query').value.toLowerCase().trim(),g=$('group').value,s=$('filter').value;
+ list=all.filter(x=>(!g||x.kind===g)&&(!s||(records[x.id]?.status||'待审核')===s)&&(!term||JSON.stringify(x).toLowerCase().includes(term)));
+ $('pick').replaceChildren(...list.map((x,i)=>new Option((i+1)+' / '+list.length+' · '+x.id,x.id)));
+ document.querySelector('main').hidden=!list.length;document.querySelector('main').style.display=list.length?'':'none';
+ $('share').disabled=$('prev').disabled=$('next').disabled=!list.length;
+ if(!list.length){v.pause();warn('没有匹配的题目，请更换筛选条件。');return}
+ show(list.find(x=>x.id===id)||list[0])
+}
+v.onloadedmetadata=()=>{v.playbackRate=parseFloat($('speed').value);if(start)v.currentTime=start};
+v.onerror=()=>warn('视频加载失败，请刷新，或检查浏览器是否支持 H.264。');
+v.ontimeupdate=()=>{if(r)$('clock').textContent=v.currentTime.toFixed(2)+' s · '+Math.min(r.frames,1+Math.floor(v.currentTime*2))+'/'+r.frames};
+$('pick').onchange=e=>show(list.find(x=>x.id===e.target.value));
+$('group').onchange=$('filter').onchange=()=>filter();
+$('query').oninput=()=>filter();
+$('prev').onclick=()=>show(list[list.indexOf(r)-1]);$('next').onclick=()=>show(list[list.indexOf(r)+1]);
+$('saveNext').onclick=()=>{save();const i=list.indexOf(r),x=list[i+1];if($('filter').value)filter(x?.id);else if(x)show(x);else $('saved').textContent='已到最后一题，请导出'};
+$('step').onclick=()=>move(1);$('back').onclick=()=>move(-1);
+$('speed').onchange=()=>v.playbackRate=parseFloat($('speed').value);
+$('stamp').onclick=()=>{$('note').value+=' ['+v.currentTime.toFixed(2)+'s] ';save();$('note').focus()};
+$('status').onchange=$('note').oninput=save;
+$('name').oninput=()=>{try{localStorage.setItem(key+'-name',$('name').value)}catch{}};
+$('share').onclick=async()=>{try{await navigator.clipboard.writeText(location.href);$('saved').textContent='已复制题目链接'}catch{prompt('复制题目链接',location.href)}};
+$('export').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({version:key,reviewer:$('name').value,records},null,2)],{type:'application/json'}));a.download='DriveConcurrent-review-'+Date.now()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)};
+document.addEventListener('keydown',e=>{if(r&&!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)&&['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();move(e.key==='ArrowLeft'?-1:1)}},true);
+fetch('questions.json').then(res=>res.json()).then(data=>{all=data;for(const x of all)x.kind=x.type==='active'?(x.prompts.length===2?'history':'alert'):x.type;filter(location.hash.slice(1));window.onhashchange=()=>{for(const k of ['query','filter','group'])$(k).value='';filter(location.hash.slice(1))}}).catch(()=>warn('题库暂时无法加载，请刷新页面。'));
