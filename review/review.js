@@ -68,6 +68,6 @@ $('stamp').onclick=()=>{$('note').value+=' ['+v.currentTime.toFixed(2)+'s] ';sav
 $('status').onchange=$('note').oninput=save;
 $('name').oninput=()=>{try{localStorage.setItem(key+'-name',$('name').value)}catch{}};
 $('share').onclick=async()=>{try{await navigator.clipboard.writeText(location.href);$('saved').textContent='已复制题目链接'}catch{prompt('复制题目链接',location.href)}};
-$('export').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({version:key,reviewer:$('name').value,records},null,2)],{type:'application/json'}));a.download='DriveConcurrent-review-'+Date.now()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)};
+$('export').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({version:key,reviewer:$('name').value,records},null,2)],{type:'application/json'}));a.download='DriveCoRe-review-'+Date.now()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)};
 document.addEventListener('keydown',e=>{if(r&&!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)&&['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();move(e.key==='ArrowLeft'?-1:1)}},true);
 fetch('questions.json').then(res=>res.json()).then(data=>{all=data;for(const x of all)x.kind=x.type==='active'?(x.prompts.length===2?'history':'alert'):x.type;filter(location.hash.slice(1));window.onhashchange=()=>{for(const k of ['query','filter','group'])$(k).value='';filter(location.hash.slice(1))}}).catch(()=>warn('题库暂时无法加载，请刷新页面。'));
