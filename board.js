@@ -80,7 +80,7 @@ function route(){
   grid('#matrix',active?['Model','B1 runs','Exact alert','Correct silence','Both correct','B2 runs','B2 score']:['Model','Coverage','Q1','Q2','Joint'],rows);
   $('#matrixNote').textContent=active
     ? real?'GPT-6.2 is excluded from wall-clock comparisons. Frozen-Time replies do not count as Real-Time runs.'
-          :'B1 requires an alert in the exact target block and silence throughout the paired control. Invalid replies fail. Percentages use completed pairs only. B2 runs are counted, but scores await semantic review. All models used turn-based inference. GPT-6.2 results are preliminary and cover a smaller subset.'
+          :'B1 requires an alert in the exact target block and silence throughout the paired control. Invalid replies fail. Percentages use completed pairs only. B2 runs are counted, but scores await semantic review. All models used turn-based inference. All eight systems completed 243 sessions each.'
     :'A1 General perception · 311 pairs / A2 Driving judgments · 496 pairs. A missing run has no accuracy estimate.';
   $('#snapshot summary').textContent=real?'Historical control · Real-Time with and without Q1':'Historical results · Frozen-Time on 145 pairs';
   if(real)grid('#snapshot',['Model','Pairs','Q2 without Q1','Q2 with Q1'],historicControls.map(([i,n,a,b])=>[systems[i],n,pct(a,n),pct(b,n)]));
