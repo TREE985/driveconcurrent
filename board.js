@@ -44,6 +44,12 @@ function grid(id,columns,rows){
     ? '<tr class="group"><th colspan="'+columns.length+'">'+row+'</th></tr>'
     : '<tr>'+row.map(c=>'<td'+(c==='—'?' class="empty"':'')+'>'+c+'</td>').join('')+'</tr>').join('');
 }
+let p0={};
+const jobKeys=['minicpm55','minicpm','moss','joyai','qwen8','qwen35','intern14','api'];
+function value(pair){
+  if(!pair?.[1])return '—';
+  return pct(...pair)+'<small style="display:block">'+pair.join(' / ')+'</small>';
+}
 function route(){
   const path=location.hash.slice(1);
   const real=path.startsWith('real-')||path==='leaderboard';
@@ -65,23 +71,29 @@ function route(){
     ? real?'Video continues during inference. No active Real-Time scores yet. The three buffering policies are still under discussion.'
           :'Video pauses after each three-frame block. B1 tests a matched pair of instructions. B2 tests open warnings and silence controls.'
     : real?'Video continues during Q1. Native clients can receive new frames. Serial clients skip frames while busy. GPT-6.2 is evaluated separately under Controlled-Time.'
-          :'Video pauses during inference. No model has a reported Frozen-Time score on the current 807 pairs. See the earlier 145-pair results below.';
+          :'Video pauses during inference. Partial runs follow question order and can be category-biased. Results use the scored pairs shown under each percentage. Coverage counts completed runs.';
   const rows=[];
   systems.forEach((name,j)=>{
     if(j===0||j===3||j===7)rows.push(j===0?'Native streaming models':j===3?'Serial models':'Hosted API');
     const [hit,silent,both,n,b2]=alertsSnapshot[j];
+    const {f,b,s}=p0[jobKeys[j]]||{};
     const covered=(v,total)=>v+' / '+total;
     const score=v=>pct(v,n)+'<small>'+v+' / '+n+'</small>';
     const empty=real&&j===7?'Excluded':'Not run';
-    if(active)rows.push(real?[name,empty,'—','—','—',empty,'—']
-      :[name,covered(n,52),score(hit),score(silent),score(both),covered(b2,139),'—']);
-    else rows.push([name,'Not run','—','—','—']);
+    if(active)rows.push(real?[name,empty,'—','—','—',empty,'—','—']
+      :[name,covered(n,52),score(hit),score(silent),score(both),covered(b2,139),value(s?.[1]),value(b?.[1])]);
+    else rows.push([name,f?covered(f[0],807):j===7?'Excluded':'—',value(f?.[1]),value(f?.[2]),value(f?.[3])]);
   });
-  grid('#matrix',active?['Model','B1 runs','Exact alert','Correct silence','Both correct','B2 runs','B2 score']:['Model','Coverage','Q1','Q2','Joint'],rows);
+  grid('#matrix',active?['Model','B1 runs','Exact alert','Correct silence','Both correct','B2 runs','B2 silence','B2 score']:['Model','Coverage','Q1','Q2','Joint'],rows);
   $('#matrixNote').textContent=active
     ? real?'GPT-6.2 is excluded from wall-clock comparisons. Frozen-Time replies do not count as Real-Time runs.'
-          :'B1 requires an alert in the exact target block and silence throughout the paired control. Invalid replies fail. Percentages use completed pairs only. B2 runs are counted, but scores await semantic review. All models used turn-based inference. All eight systems completed 243 sessions each.'
+          :'B1 requires an alert in the exact target block and silence throughout the paired control. Invalid replies fail. Percentages use completed pairs only. B2 silence covers 39 negative controls. Overall B2 scores require both timing and semantic review. Pending cases are excluded. All models used turn-based inference. All eight systems completed 243 sessions each.'
     :'A1 General perception · 311 pairs / A2 Driving judgments · 496 pairs. A missing run has no accuracy estimate.';
+  $('#matched').hidden=!live;
+  if(live)grid('#matched',['Model','No-Q1 runs','Q2 without Q1','Q2 with Q1','Drop (pp)'],models.map((name,j)=>{
+    const n=p0[jobKeys[j]]?.n;
+    return [name,n?n[0]+' / 807':'—',value(n?.[1]),value(n?.[2]),n?.[1][1]?(100*(n[1][0]-n[2][0])/n[1][1]).toFixed(2):'—'];
+  }));
   $('#snapshot summary').textContent=real?'Historical control · Real-Time with and without Q1':'Historical results · Frozen-Time on 145 pairs';
   if(real)grid('#snapshot',['Model','Pairs','Q2 without Q1','Q2 with Q1'],historicControls.map(([i,n,a,b])=>[systems[i],n,pct(a,n),pct(b,n)]));
   else grid('#snapshot',['Model','Pairs','Q1','Q2','Joint'],[['DeepSeek V4.1 Flash · 1214',145,'92.41%','96.55%','88.97%'],['DeepSeek V4.1 Flash · 1017',145,'94.48%','97.93%','92.41%']]);
@@ -90,3 +102,23 @@ function route(){
 }
 window.addEventListener('hashchange',route);
 route();
+async function updateCounts(){
+  try {
+    const res=await fetch('p0.json',{cache:'no-store'});
+    if(!res.ok)throw Error('results unavailable');
+    const {results,time}=await res.json();
+    if(!/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(time))throw Error('bad time');
+    for(const k of jobKeys)for(const v of Object.values(results[k])){
+      if(!v.flat().every(x=>Number.isInteger(x)&&x>=0&&x<=807))throw Error('bad count');
+    }
+    if(JSON.stringify(p0)!==JSON.stringify(results)){
+      p0=results;
+      const expanded=$('#snapshot').open;
+      route();
+      $('#snapshot').open=expanded;
+    }
+    $('#updated').textContent='Additional results · '+time.replace('T',' ')+' UTC+8';
+  }catch(e){$('#updated').textContent='Additional scores unavailable. Reload to retry.'}
+}
+updateCounts();
+setInterval(updateCounts,300000);

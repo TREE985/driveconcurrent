@@ -57,6 +57,10 @@ header a{display:inline-flex;align-items:center}.review{background:white;color:#
 <p><small id="note"></small></p>
 </section>
 <p class="legend">— No reported score &nbsp; · &nbsp; 0.00% Measured zero &nbsp; · &nbsp; Counts show completed groups / target. &nbsp; <a href="review/">Review questions and ground truth ↗</a></p>
+<section id="matched" class="directory secondary" hidden><h2>Matched Q2 control · 807 pairs</h2>
+<p>Each row compares the same questions with and without Q1. Drop is Q2 accuracy without Q1 minus accuracy with Q1, in percentage points. Partial subsets may differ across systems. This table is independent of the filters above.</p>
+<div class="wrap"><table aria-label="Matched real-time control"><thead></thead><tbody></tbody></table></div></section>
+<small id="updated"></small>
 <details id="snapshot" class="secondary"><summary></summary><p>Earlier releases only. Different question sets and scoring rules prevent direct comparison with the current 807 pairs.</p><div class="wrap"><table><thead></thead><tbody></tbody></table></div></details>
 <section class="directory secondary" id="pilot">
 <h2>Controlled-Time · GPT-6.2 Astra</h2>
@@ -71,4 +75,4 @@ header a{display:inline-flex;align-items:center}.review{background:white;color:#
 <p>Concurrent Perception Drop (CPD) compares real-time Q2 accuracy without and with Q1 on identical scenarios. It is measured in percentage points and is not yet reported here.</p>
 <p>Q2 missing counts responses without a final answer. Late and unparseable answers are tracked separately. The 101-pair subset includes 10 general and 91 driving scenarios. These preliminary results mix native and simulated streaming interfaces. Scores reflect the full evaluation setup. Five earlier responses remain unresolved, and three MiniCPM-o 4.5 answers may be undercredited. Some driving batches have repeated answer-position patterns. Interpret small subsets with care.</p></details>
 <footer><span>DriveCoRe</span><span>PRELIMINARY RESULTS &nbsp; / &nbsp; 2027.01.03</span></footer></main>
-<script src="data.js?v=714"></script><script src="scores807.js?v=2"></script><script src="coverage.js?v=20270103c"></script><script src="board.js?v=20270103c"></script><script src="road.js"></script></html>
+<script src="data.js?v=714"></script><script src="scores807.js?v=2"></script><script src="coverage.js?v=20270103p0"></script><script src="board.js?v=20270103p0"></script><script src="road.js"></script></html>
