@@ -19,7 +19,7 @@ function move(n){seek((Math.floor(v.currentTime*2+.0001)+n)/2+.01)}
 function content(){
  const box=$('prompts');box.replaceChildren();
  function el(tag,t,cl=''){const a=document.createElement(tag);a.textContent=t;a.className=cl;box.append(a);return a}
- el('div',types[r.kind]+'   /   '+r.id,'tag');
+ el('div',r.number+' · '+r.subtype+' · '+(r.kind==='alert'?types.alert:r.category)+' / '+r.id,'tag');
  el('p',r.first||r.system||'请分别判断两条指令是否需要提醒，并在下方记录依据与时间。');
  const parts=r.prompts||[r.one,r.second];
  parts.forEach((q,i)=>{
@@ -38,8 +38,8 @@ function content(){
 function show(x){
  if(!x)return;
  r=x;start=0;warn('');$('pick').value=r.id;
- history.replaceState(null,'','#'+r.id);
- draft=records[r.id]||{answers:{},notes:'',status:'待审核'};
+ history.replaceState(null,'','#'+r.number);
+ draft=records[r.id]||{answers:{},notes:'',status:'待审核'};draft.number=r.number;draft.subtype=r.subtype;
  $('status').value=draft.status;$('note').value=draft.notes;$('saved').textContent='';
  $('prev').disabled=list.indexOf(r)===0;$('next').disabled=list.indexOf(r)===list.length-1;
  $('info').textContent=r.frames+' 帧 · 2 FPS · '+(r.frames/2)+' 秒'+(r.q!=null?' · 点击 Q1 / Q2 回看提问时刻':'');
@@ -47,18 +47,24 @@ function show(x){
 }
 function filter(id){
  const term=$('query').value.toLowerCase().trim(),g=$('group').value,s=$('filter').value;
- list=all.filter(x=>(!g||x.kind===g)&&(!s||(records[x.id]?.status||'待审核')===s)&&(!term||JSON.stringify(x).toLowerCase().includes(term)));
- $('pick').replaceChildren(...list.map((x,i)=>new Option((i+1)+' / '+list.length+' · '+x.id,x.id)));
+ list=all.filter(x=>(!$('subtype').value||x.subtype===$('subtype').value)&&(!g||x.kind===g)&&(!s||(records[x.id]?.status||'待审核')===s)&&(!term||[x.number,x.id,x.one,x.second,x.prompts,x.kind==='alert'?'':x.category,x.subtype,x.options,x.labels].join(' ').toLowerCase().includes(term)));
+ $('pick').replaceChildren(...list.map((x,i)=>new Option(x.number+' · '+x.subtype+' · '+(x.kind==='alert'?types.alert:x.category)+'  ('+(i+1)+'/'+list.length+')',x.id)));
  document.querySelector('main').hidden=!list.length;document.querySelector('main').style.display=list.length?'':'none';
  $('share').disabled=$('prev').disabled=$('next').disabled=!list.length;
  if(!list.length){v.pause();warn('没有匹配的题目，请更换筛选条件。');return}
- show(list.find(x=>x.id===id)||list[0])
+ show(list.find(x=>x.id===id||x.number===id)||list[0])
 }
 v.onloadedmetadata=()=>{v.playbackRate=parseFloat($('speed').value);if(start)v.currentTime=start};
 v.onerror=()=>warn('视频加载失败，请刷新，或检查浏览器是否支持 H.264。');
-v.ontimeupdate=()=>{if(r)$('clock').textContent=v.currentTime.toFixed(2)+' s · '+Math.min(r.frames,1+Math.floor(v.currentTime*2))+'/'+r.frames};
+v.ontimeupdate=()=>{if(r)$('clock').textContent=(r.pts?.[Math.min(r.frames-1,Math.floor(v.currentTime*2))]??v.currentTime).toFixed(2)+' s · '+Math.min(r.frames,1+Math.floor(v.currentTime*2))+'/'+r.frames};
 $('pick').onchange=e=>show(list.find(x=>x.id===e.target.value));
-$('group').onchange=$('filter').onchange=()=>filter();
+function subtypes(){
+ const options=new Map();
+ for (const x of all) if(!$('group').value||x.kind===$('group').value) options.set(x.subtype,x.kind==='alert'?'开放提醒':x.category);
+ $('subtype').replaceChildren(new Option('全部子类',''),...[...options].map(([k,t])=>new Option(k+' · '+t,k)))
+}
+$('group').onchange=()=>{subtypes();filter()};
+$('subtype').onchange=$('filter').onchange=()=>filter();
 $('query').oninput=()=>filter();
 $('prev').onclick=()=>show(list[list.indexOf(r)-1]);$('next').onclick=()=>show(list[list.indexOf(r)+1]);
 $('saveNext').onclick=()=>{save();const i=list.indexOf(r),x=list[i+1];if($('filter').value)filter(x?.id);else if(x)show(x);else $('saved').textContent='已到最后一题，请导出'};
@@ -68,9 +74,9 @@ $('stamp').onclick=()=>{$('note').value+=' ['+v.currentTime.toFixed(2)+'s] ';sav
 $('status').onchange=$('note').oninput=save;
 $('name').oninput=()=>{try{localStorage.setItem(key+'-name',$('name').value)}catch{}};
 $('share').onclick=async()=>{try{await navigator.clipboard.writeText(location.href);$('saved').textContent='已复制题目链接'}catch{prompt('复制题目链接',location.href)}};
-$('export').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({version:key,reviewer:$('name').value,records},null,2)],{type:'application/json'}));a.download='DriveCoRe-review-'+Date.now()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)};
+$('export').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({version:'DriveCoRe-998',numberMap:Object.fromEntries(all.map(x=>[x.id,x.number])),reviewer:$('name').value,records},null,2)],{type:'application/json'}));a.download='DriveCoRe-review-'+Date.now()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)};
 document.addEventListener('keydown',e=>{if(r&&!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)&&['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();move(e.key==='ArrowLeft'?-1:1)}},true);
-fetch('questions.json').then(res=>res.json()).then(data=>{all=data;for(const x of all)x.kind=x.type==='active'?(x.prompts.length===2?'history':'alert'):x.type;filter(location.hash.slice(1));window.onhashchange=()=>{for(const k of ['query','filter','group'])$(k).value='';filter(location.hash.slice(1))}}).catch(()=>warn('题库暂时无法加载，请刷新页面。'));
+fetch('questions.json?v=998').then(res=>res.json()).then(data=>{all=data;for(const x of all)x.kind=x.type==='active'?(x.prompts.length===2?'history':'alert'):x.type;subtypes();filter(location.hash.slice(1));window.onhashchange=()=>{for(const k of ['query','filter','group','subtype'])$(k).value='';subtypes();filter(location.hash.slice(1))}}).catch(()=>warn('题库暂时无法加载，请刷新页面。'));
 let truthPromise;
 function closeTruth(){
  $('answer').replaceChildren();$('reveal').setAttribute('aria-expanded','false');$('reveal').textContent='查看 GT 与评测结果'
@@ -97,6 +103,7 @@ function displayTruth(g,models){
    add('Q'+(i+1)+' · '+v+'　'+(i?r.options:r.labels)[v.charCodeAt(0)-65]);
    evidence(i?g.core:g.history,i?'新增证据':'历史证据')
   });
+  if(!g.scores){add('本组尚未纳入七模型共同评测。');return}
   add('七模型实时评测 · '+g.scores.filter(s=>s.every(v=>v==='正确')).length+' / 7 个模型两问全对');
   const t=document.createElement('table');box.append(t);
   for(const [i,row] of [['模型','Q1','Q2'],...models.map((m,i)=>[m,...g.scores[i]])].entries()){
@@ -107,7 +114,7 @@ function displayTruth(g,models){
    add('指令 '+(i+1)+' · '+(f===null?'全程静默':'提醒 · 第 '+(Math.floor(f/3)+1)+' 轮'));
    if(f!==null){jump(f/2,'首次成立 '+f/2+' 秒');jump((Math.floor(f/3)*3+2)/2,'决策 '+(Math.floor(f/3)*3+2)/2+' 秒')}
   });
-  else {add(g.times.length?'提醒 · 目标和危险关系均需匹配':'全程静默');for(const t of g.times)jump(t,'参考提醒 '+t+' 秒');add(g.reason)}
+  else {add(r.category);add(g.times.length?'提醒 · 目标和危险关系均需匹配':'全程静默');for(const t of g.times)jump(r.pts?r.pts.indexOf(t)/2:t,'参考提醒 '+t+' 秒');add(g.reason)}
   add('该任务尚无完整的七模型评测成绩。')
  }
 }
@@ -116,7 +123,7 @@ $('reveal').onclick=async()=>{
  if($('reveal').getAttribute('aria-expanded')==='true'){closeTruth();return}
  const id=r.id;
  try{
-  truthPromise??=fetch('answers.json?v=1').then(res=>{if(!res.ok)throw Error();return res.json()});
+  truthPromise??=fetch('answers.json?v=998').then(res=>{if(!res.ok)throw Error();return res.json()});
   const gt=await truthPromise;if(id!==r.id)return;
   if(!draft.revealedAt){draft.beforeGT={...draft.answers};draft.revealedAt=new Date().toISOString();save()}
   displayTruth(gt.items[id],gt.models);$('reveal').textContent='收起 GT';$('reveal').setAttribute('aria-expanded','true');gate()
